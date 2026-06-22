@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login com Google</title>
+    <style>
+      :root {
+        --bg-a: #f8f7f4;
+        --bg-b: #ece7dc;
+        --ink: #1a1a1a;
+        --muted: #5a5853;
+        --card: rgba(255, 255, 255, 0.86);
+        --accent: #d14b2c;
+        --accent-dark: #9f2f17;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Georgia, "Times New Roman", serif;
+        color: var(--ink);
+        background: radial-gradient(circle at 10% 20%, #fff7df 0%, transparent 40%),
+          radial-gradient(circle at 90% 80%, #f6d3bd 0%, transparent 35%),
+          linear-gradient(135deg, var(--bg-a), var(--bg-b));
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+      }
+
+      .card {
+        width: min(560px, 100%);
+        background: var(--card);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 20px;
+        padding: 2rem;
+        backdrop-filter: blur(4px);
+        box-shadow: 0 14px 28px rgba(0, 0, 0, 0.14);
+        animation: rise 450ms ease;
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+        letter-spacing: 0.2px;
+      }
+
+      p {
+        margin: 0.5rem 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .actions {
+        margin-top: 1.4rem;
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      button,
+      a.button {
+        border: none;
+        text-decoration: none;
+        display: inline-block;
+        background: var(--accent);
+        color: #fff;
+        border-radius: 999px;
+        padding: 0.74rem 1.1rem;
+        font-size: 0.96rem;
+        cursor: pointer;
+        transition: transform 160ms ease, background 160ms ease;
+      }
+
+      button:hover,
+      a.button:hover {
+        transform: translateY(-1px);
+        background: var(--accent-dark);
+      }
+
+      .secondary {
+        background: #262626;
+      }
+
+      .secondary:hover {
+        background: #151515;
+      }
+
+      pre {
+        margin-top: 1rem;
+        border-radius: 12px;
+        padding: 0.9rem;
+        background: #111;
+        color: #e8e8e8;
+        font-size: 0.82rem;
+        overflow: auto;
+      }
+
+      @keyframes rise {
+        from {
+          transform: translateY(8px);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0);
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Autenticacao com Google</h1>
+      <p id="status">Verificando sessao...</p>
+      <div class="actions" id="actions"></div>
+      <pre id="payload" hidden></pre>
+    </main>
+
+    <script>
+      const statusEl = document.getElementById("status");
+      const actionsEl = document.getElementById("actions");
+      const payloadEl = document.getElementById("payload");
+
+      function showLoggedOut() {
+        statusEl.textContent = "Voce nao esta autenticada.";
+        actionsEl.innerHTML =
+          '<a class="button" href="/auth/google">Entrar com Google</a>';
+        payloadEl.hidden = true;
+      }
+
+      function showLoggedIn(data) {
+        statusEl.textContent = `Logada como ${data.user.displayName}`;
+        actionsEl.innerHTML =
+          '<a class="button" href="/dashboard">Dashboard privado</a><button class="secondary" id="logoutBtn">Sair</button>';
+
+        payloadEl.hidden = false;
+        payloadEl.textContent = JSON.stringify(data.user, null, 2);
+
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
+          await fetch("/logout", { method: "POST" });
+          showLoggedOut();
+        });
+      }
+
+      async function init() {
+        try {
+          const response = await fetch("/api/me");
+          if (!response.ok) {
+            showLoggedOut();
+            return;
+          }
+
+          const data = await response.json();
+          if (!data.authenticated) {
+            showLoggedOut();
+            return;
+          }
+
+          showLoggedIn(data);
+        } catch (error) {
+          statusEl.textContent = "Erro ao consultar sessao.";
+          showLoggedOut();
+        }
+      }
+
+      init();
+    </script>
+  </body>
+</html>
