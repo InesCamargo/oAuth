@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Área Administrativa</title>
+  <style>
+    :root {
+      --bg-1: #f4f1ea;
+      --bg-2: #e6dcc9;
+      --ink: #1d1b18;
+      --muted: #5f5a50;
+      --panel: rgba(255, 255, 255, 0.92);
+      --line: rgba(0, 0, 0, 0.1);
+      --ok: #0f7a42;
+      --warn: #9a3f06;
+      --danger: #a91f2e;
+      --primary: #1f5ba9;
+      --primary-dark: #163f74;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, #fff4cf 0%, transparent 34%),
+        radial-gradient(circle at 88% 82%, #f9cab8 0%, transparent 32%),
+        linear-gradient(130deg, var(--bg-1), var(--bg-2));
+      font-family: Georgia, "Times New Roman", serif;
+      padding: 24px;
+    }
+
+    .layout {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.4vw, 2rem);
+    }
+
+    .muted {
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 14px;
+      cursor: pointer;
+      text-decoration: none;
+      color: #fff;
+      background: var(--primary);
+      font-size: 0.95rem;
+    }
+
+    .btn:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .stat small {
+      color: var(--muted);
+      display: block;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 220px 120px;
+      gap: 10px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 10px;
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+
+    th,
+    td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 10px;
+      font-size: 0.92rem;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      color: #fff;
+      background: #666;
+    }
+
+    .chip-admin {
+      background: var(--ok);
+    }
+
+    .chip-user {
+      background: var(--warn);
+    }
+
+    .message {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .message-error {
+      color: #6f1020;
+      border-color: rgba(169, 31, 46, 0.25);
+      background: rgba(169, 31, 46, 0.08);
+    }
+
+    .message-ok {
+      color: #0d5d34;
+      border-color: rgba(15, 122, 66, 0.25);
+      background: rgba(15, 122, 66, 0.08);
+    }
+
+    @media (max-width: 780px) {
+      body {
+        padding: 12px;
+      }
+
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      table,
+      thead,
+      tbody,
+      th,
+      td,
+      tr {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        margin-bottom: 10px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      td {
+        border-bottom: 1px solid var(--line);
+      }
+
+      td::before {
+        content: attr(data-label);
+        font-weight: bold;
+        display: block;
+        margin-bottom: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <section class="card header">
+      <div>
+        <h1>Área Administrativa</h1>
+        <p class="muted">Gerencie permissões e acompanhe o estado da aplicação.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/dashboard">Voltar ao Dashboard</a>
+        <a class="btn" href="/agenda">Abrir Agenda</a>
+        <a class="btn btn-danger" href="/logout">Sair</a>
+      </div>
+    </section>
+
+    <% if (forbidden) { %>
+      <section class="card">
+        <div class="message message-error">
+          Você está autenticada, mas não tem permissão de administrador para acessar esta área.
+        </div>
+      </section>
+    <% } else { %>
+      <section class="card stats">
+        <article class="stat">
+          <small>Usuários no sistema</small>
+          <strong id="countUsers">-</strong>
+        </article>
+        <article class="stat">
+          <small>Admins</small>
+          <strong id="countAdmins">-</strong>
+        </article>
+        <article class="stat">
+          <small>Status da API</small>
+          <strong id="healthStatus">Verificando...</strong>
+        </article>
+        <article class="stat">
+          <small>Uptime</small>
+          <strong id="healthUptime">-</strong>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <input id="searchInput" type="text" placeholder="Buscar por nome ou e-mail" />
+          <select id="roleFilter">
+            <option value="all">Todas as roles</option>
+            <option value="admin">Somente admin</option>
+            <option value="user">Somente user</option>
+          </select>
+          <button id="refreshBtn" class="btn" type="button">Atualizar</button>
+        </div>
+        <div id="message"></div>
+      </section>
+
+      <section class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>E-mail</th>
+              <th>Role Atual</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </section>
+
+      <script>
+        const currentUser = {
+          id: <%- JSON.stringify(user.id) %>
+        };
+
+        const refs = {
+          message: document.getElementById("message"),
+          countUsers: document.getElementById("countUsers"),
+          countAdmins: document.getElementById("countAdmins"),
+          healthStatus: document.getElementById("healthStatus"),
+          healthUptime: document.getElementById("healthUptime"),
+          searchInput: document.getElementById("searchInput"),
+          roleFilter: document.getElementById("roleFilter"),
+          refreshBtn: document.getElementById("refreshBtn"),
+          usersTableBody: document.getElementById("usersTableBody")
+        };
+
+        let users = [];
+
+        function showMessage(text, type) {
+          refs.message.innerHTML = `<div class="message ${type}">${text}</div>`;
+        }
+
+        function clearMessage() {
+          refs.message.innerHTML = "";
+        }
+
+        function fmtName(userItem) {
+          return userItem.displayName || "(sem nome)";
+        }
+
+        function fmtEmail(userItem) {
+          return userItem.email || "(sem e-mail)";
+        }
+
+        function applyFilters() {
+          const search = refs.searchInput.value.trim().toLowerCase();
+          const role = refs.roleFilter.value;
+
+          const filtered = users.filter((u) => {
+            const byRole = role === "all" ? true : u.role === role;
+            const bySearch =
+              !search ||
+              fmtName(u).toLowerCase().includes(search) ||
+              fmtEmail(u).toLowerCase().includes(search);
+
+            return byRole && bySearch;
+          });
+
+          renderRows(filtered);
+        }
+
+        function renderRows(list) {
+          refs.usersTableBody.innerHTML = "";
+
+          if (list.length === 0) {
+            refs.usersTableBody.innerHTML = `
+              <tr>
+                <td data-label="Resultado" colspan="4">Nenhum usuário encontrado para os filtros atuais.</td>
+              </tr>
+            `;
+            return;
+          }
+
+          list.forEach((u) => {
+            const tr = document.createElement("tr");
+            const roleClass = u.role === "admin" ? "chip-admin" : "chip-user";
+            const self = u.id === currentUser.id;
+
+            tr.innerHTML = `
+              <td data-label="Nome">${fmtName(u)}</td>
+              <td data-label="E-mail">${fmtEmail(u)}</td>
+              <td data-label="Role Atual"><span class="chip ${roleClass}">${u.role}</span></td>
+              <td data-label="Ação">
+                <div class="row-actions">
+                  <select data-user-id="${u.id}" class="role-select">
+                    <option value="user" ${u.role === "user" ? "selected" : ""}>user</option>
+                    <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+                  </select>
+                  <button class="btn save-role" data-user-id="${u.id}" ${self ? "title=\"Você não pode remover seu próprio admin\"" : ""}>Salvar</button>
+                </div>
+              </td>
+            `;
+
+            refs.usersTableBody.appendChild(tr);
+          });
+        }
+
+        async function fetchHealth() {
+          const response = await fetch("/api/health");
+          if (!response.ok) throw new Error("Falha ao consultar /api/health");
+          const data = await response.json();
+
+          refs.healthStatus.textContent = data.status;
+          refs.healthUptime.textContent = `${Math.round(data.uptime)}s`;
+        }
+
+        async function fetchUsers() {
+          const response = await fetch("/api/admin/users");
+          if (!response.ok) throw new Error("Falha ao consultar usuários");
+          const data = await response.json();
+          users = data.users || [];
+
+          refs.countUsers.textContent = users.length;
+          refs.countAdmins.textContent = users.filter((u) => u.role === "admin").length;
+
+          applyFilters();
+        }
+
+        async function updateRole(id, role) {
+          const response = await fetch(`/api/admin/users/${id}/role`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role })
+          });
+
+          if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            throw new Error(payload.message || "Falha ao atualizar role");
+          }
+        }
+
+        refs.searchInput.addEventListener("input", applyFilters);
+        refs.roleFilter.addEventListener("change", applyFilters);
+
+        refs.refreshBtn.addEventListener("click", async () => {
+          clearMessage();
+          try {
+            await Promise.all([fetchHealth(), fetchUsers()]);
+            showMessage("Dados atualizados.", "message-ok");
+          } catch (error) {
+            showMessage(error.message, "message-error");
+          }
+        });
+
+        refs.usersTableBody.addEventListener("click", async (event) => {
+          const button = event.target.closest(".save-role");
+          if (!button) return;
+
+          const userId = Number(button.getAttribute("data-user-id"));
+          const select = refs.usersTableBody.querySelector(`.role-select[data-user-id="${userId}"]`);
+          const role = select ? select.value : null;
+
+          if (!role) return;
+
+          clearMessage();
+
+          try {
+            await updateRole(userId, role);
+            await fetchUsers();
+            showMessage("Role atualizada com sucesso.", "message-ok");
+          } catch (error) {
+            showMessage(error.message, "message-error");
+          }
+        });
+
+        (async function init() {
+          try {
+            await Promise.all([fetchHealth(), fetchUsers()]);
+          } catch (error) {
+            showMessage(error.message, "message-error");
+          }
+        })();
+      </script>
+    <% } %>
+  </main>
+</body>
+</html>

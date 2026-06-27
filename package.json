@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
+    "smoke": "node scripts/smoke-test.js",
+    "smoke:auto": "node scripts/smoke-with-server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -14,8 +16,12 @@
   "type": "commonjs",
   "dependencies": {
     "dotenv": "^17.4.2",
+    "ejs": "^6.0.1",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
+    "mongoose": "^9.7.2",
+    "node-cron": "^4.5.0",
+    "nodemailer": "^9.0.1",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "sqlite": "^5.1.1",

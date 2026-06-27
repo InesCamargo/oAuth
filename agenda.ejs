@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Minha Agenda</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f7f7f7;
+    }
+
+    h1 {
+      text-align: center;
+      color: #444;
+    }
+
+    form {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin-top: 8px;
+      margin-bottom: 15px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #007bff;
+      border: none;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+
+    .evento {
+      background: white;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+
+    .evento h3 {
+      margin: 0;
+    }
+
+    .delete-btn {
+      background: red;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Minha Agenda</h1>
+
+  <form id="formEvento">
+    <label>Título</label>
+    <input type="text" id="titulo" required />
+
+    <label>Descrição</label>
+    <textarea id="descricao"></textarea>
+
+    <label>Data</label>
+    <input type="datetime-local" id="data" required />
+
+    <button type="submit">Adicionar Evento</button>
+  </form>
+
+  <h2>Meus Eventos</h2>
+  <div id="listaEventos"></div>
+
+  <script>
+    async function carregarEventos() {
+      const res = await fetch("/api/agenda");
+      const eventos = await res.json();
+
+      const lista = document.getElementById("listaEventos");
+      lista.innerHTML = "";
+
+      eventos.forEach(ev => {
+        const div = document.createElement("div");
+        div.className = "evento";
+
+        div.innerHTML = `
+          <h3>${ev.titulo}</h3>
+          <p>${ev.descricao || ""}</p>
+          <p><strong>Data:</strong> ${new Date(ev.data).toLocaleString()}</p>
+          <button class="delete-btn" onclick="excluirEvento('${ev._id}')">Excluir</button>
+        `;
+
+        lista.appendChild(div);
+      });
+    }
+
+    async function excluirEvento(id) {
+      await fetch("/api/agenda/" + id, { method: "DELETE" });
+      carregarEventos();
+    }
+
+    document.getElementById("formEvento").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const titulo = document.getElementById("titulo").value;
+      const descricao = document.getElementById("descricao").value;
+      const data = document.getElementById("data").value;
+
+      await fetch("/api/agenda", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ titulo, descricao, data })
+      });
+
+      e.target.reset();
+      carregarEventos();
+    });
+
+    carregarEventos();
+  </script>
+
+</body>
+</html>

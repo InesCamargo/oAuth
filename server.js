@@ -1,62 +1,57 @@
-require("dotenv").config();
-
+// ----------------------
+// IMPORTS
+// ----------------------
 const express = require("express");
 const session = require("express-session");
 const passport = require("passport");
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const path = require("path");
-const { initDb, upsertGoogleUser, findUserByGoogleId, listUsers, updateUserRole } = require("./db");
+const mongoose = require("mongoose");
+const cron = require("node-cron");
+const nodemailer = require("nodemailer");
 
+const agendaRoutes = require("./routes/agenda");
+const { createAuthRouter } = require("./routes/auth");
+const { createPagesRouter } = require("./routes/pages");
+const { createAdminRouter } = require("./routes/admin");
+const { createHealthRouter } = require("./routes/health");
+const { ensureAuthenticatedPage, ensureRole } = require("./middlewares/auth");
+const { notFoundHandler, errorHandler } = require("./middlewares/error");
+const { env } = require("./config/env");
+const Evento = require("./models/Evento");
+const {
+  initDb,
+  upsertGoogleUser,
+  findUserByGoogleId,
+  listUsers,
+  updateUserRole
+} = require("./db");
+
+// ----------------------
+// CONFIGURAÇÕES BÁSICAS
+// ----------------------
 const app = express();
-const PORT = process.env.PORT || 3000;
-const SESSION_SECRET = process.env.SESSION_SECRET || "dev-secret-change-this";
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-const GOOGLE_CALLBACK_URL =
-  process.env.GOOGLE_CALLBACK_URL ||
-  "http://localhost:3000/auth/google/callback";
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "")
-  .split(",")
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
+const PORT = env.port;
+const SESSION_SECRET = env.sessionSecret;
 
-if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-  console.warn("[WARN] GOOGLE_CLIENT_ID ou GOOGLE_CLIENT_SECRET nao definidos no .env");
-}
+const GOOGLE_CLIENT_ID = env.googleClientId;
+const GOOGLE_CLIENT_SECRET = env.googleClientSecret;
+const GOOGLE_CALLBACK_URL = env.googleCallbackUrl;
 
-const isGoogleAuthConfigured = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+const ADMIN_EMAILS = env.adminEmails;
+
 let db;
 
-function ensureAuthenticatedApi(req, res, next) {
-  if (req.isAuthenticated && req.isAuthenticated()) {
-    return next();
-  }
+// ----------------------
+// MIDDLEWARES EXPRESS
+// ----------------------
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
-  return res.status(401).json({ authenticated: false });
-}
-
-function ensureAuthenticatedPage(req, res, next) {
-  if (req.isAuthenticated && req.isAuthenticated()) {
-    return next();
-  }
-
-  return res.redirect("/");
-}
-
-function ensureRole(role) {
-  return (req, res, next) => {
-    if (!req.isAuthenticated || !req.isAuthenticated()) {
-      return res.status(401).json({ authenticated: false });
-    }
-
-    if (!req.user || req.user.role !== role) {
-      return res.status(403).json({ message: "Acesso negado para este perfil." });
-    }
-
-    return next();
-  };
-}
-
+// ----------------------
+// SESSÃO
+// ----------------------
 app.use(
   session({
     secret: SESSION_SECRET,
@@ -65,14 +60,16 @@ app.use(
     cookie: {
       httpOnly: true,
       secure: false,
-      maxAge: 1000 * 60 * 60 * 24,
-    },
+      maxAge: 1000 * 60 * 60 * 24
+    }
   })
 );
 
+// ----------------------
+// PASSPORT
+// ----------------------
 app.use(passport.initialize());
 app.use(passport.session());
-app.use(express.json());
 
 passport.serializeUser((user, done) => {
   done(null, user.googleId);
@@ -87,123 +84,144 @@ passport.deserializeUser(async (googleId, done) => {
   }
 });
 
-if (isGoogleAuthConfigured) {
-  passport.use(
-    new GoogleStrategy(
-      {
-        clientID: GOOGLE_CLIENT_ID,
-        clientSecret: GOOGLE_CLIENT_SECRET,
-        callbackURL: GOOGLE_CALLBACK_URL,
-      },
-      async (accessToken, refreshToken, profile, done) => {
-        try {
-          const existingUser = await findUserByGoogleId(db, profile.id);
-          const email = profile.emails && profile.emails[0] ? profile.emails[0].value : "";
-          const isAdminEmail = ADMIN_EMAILS.includes(String(email).toLowerCase());
-          const role = existingUser ? existingUser.role : isAdminEmail ? "admin" : "user";
-          const user = await upsertGoogleUser(db, profile, role);
-          return done(null, user);
-        } catch (error) {
-          return done(error);
-        }
-      }
-    )
-  );
+// ----------------------
+// GOOGLE STRATEGY
+// ----------------------
+if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+  console.warn("⚠ GOOGLE_CLIENT_ID ou GOOGLE_CLIENT_SECRET não definidos no .env");
 }
 
-app.use(express.static(path.join(__dirname, "public")));
+passport.use(
+  new GoogleStrategy(
+    {
+      clientID: GOOGLE_CLIENT_ID,
+      clientSecret: GOOGLE_CLIENT_SECRET,
+      callbackURL: GOOGLE_CALLBACK_URL
+    },
+    async (accessToken, refreshToken, profile, done) => {
+      try {
+        const email = profile.emails?.[0]?.value || "";
+        const existingUser = await findUserByGoogleId(db, profile.id);
 
-app.get("/auth/google", (req, res, next) => {
-  if (!isGoogleAuthConfigured) {
-    return res.status(503).send("Google OAuth nao configurado. Preencha o arquivo .env.");
-  }
+        const isAdminEmail = ADMIN_EMAILS.includes(email.toLowerCase());
+        const role = existingUser ? existingUser.role : isAdminEmail ? "admin" : "user";
 
-  return passport.authenticate("google", { scope: ["profile", "email"] })(req, res, next);
-});
-
-app.get(
-  "/auth/google/callback",
-  (req, res, next) => {
-    if (!isGoogleAuthConfigured) {
-      return res.status(503).send("Google OAuth nao configurado. Preencha o arquivo .env.");
+        const user = await upsertGoogleUser(db, profile, role);
+        return done(null, user);
+      } catch (error) {
+        return done(error);
+      }
     }
-
-    return passport.authenticate("google", {
-      failureRedirect: "/?error=auth_failed",
-    })(req, res, next);
-  },
-  (req, res) => {
-    res.redirect("/");
-  }
+  )
 );
 
-app.get("/api/me", ensureAuthenticatedApi, (req, res) => {
-  return res.json({
-    authenticated: true,
-    user: req.user,
-  });
-});
+// ----------------------
+// VIEW ENGINE
+// ----------------------
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
 
-app.get("/dashboard", ensureAuthenticatedPage, (req, res) => {
-  return res.sendFile(path.join(__dirname, "views", "dashboard.html"));
-});
+// ----------------------
+// ROTAS
+// ----------------------
+app.use(createAuthRouter());
+app.use("/api", createHealthRouter());
+app.use(
+  createPagesRouter({
+    ensureAuthenticatedPage,
+    publicDir: path.join(__dirname, "public")
+  })
+);
 
-app.get("/api/admin/users", ensureRole("admin"), async (req, res, next) => {
-  try {
-    const users = await listUsers(db);
-    return res.json({ users });
-  } catch (error) {
-    return next(error);
+// ----------------------
+// AGENDA (API)
+// ----------------------
+app.use("/api/agenda", agendaRoutes);
+
+// ----------------------
+// ADMIN
+// ----------------------
+app.use(
+  "/api/admin",
+  createAdminRouter({
+    ensureRole,
+    listUsers,
+    updateUserRole,
+    getDb: () => db
+  })
+);
+
+// ----------------------
+// EMAIL
+// ----------------------
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: env.emailUser,
+    pass: env.emailPass
   }
 });
 
-app.patch("/api/admin/users/:id/role", ensureRole("admin"), async (req, res, next) => {
+// ----------------------
+// CRON DIÁRIO
+// ----------------------
+cron.schedule("0 7 * * *", async () => {
   try {
-    const id = Number(req.params.id);
-    const role = req.body && req.body.role;
+    console.log("⏰ Executando cron diário...");
 
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: "ID de usuario invalido." });
-    }
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
 
-    if (role !== "user" && role !== "admin") {
-      return res.status(400).json({ message: "Role invalida. Use 'user' ou 'admin'." });
-    }
+    const amanha = new Date(hoje);
+    amanha.setDate(amanha.getDate() + 1);
 
-    if (req.user && Number(req.user.id) === id && role !== req.user.role) {
-      return res.status(403).json({ message: "Voce nao pode alterar seu proprio perfil." });
-    }
-
-    const updated = await updateUserRole(db, id, role);
-    if (!updated) {
-      return res.status(404).json({ message: "Usuario nao encontrado." });
-    }
-
-    return res.json({ user: updated });
-  } catch (error) {
-    return next(error);
-  }
-});
-
-app.post("/logout", (req, res, next) => {
-  req.logout((err) => {
-    if (err) return next(err);
-
-    req.session.destroy(() => {
-      res.clearCookie("connect.sid");
-      res.status(204).send();
+    const eventos = await Evento.find({
+      data: { $gte: hoje, $lt: amanha }
     });
-  });
+
+    if (eventos.length === 0) return;
+
+    const lista = eventos
+      .map(ev => `• ${ev.titulo} — ${new Date(ev.data).toLocaleString()}`)
+      .join("\n");
+
+    await transporter.sendMail({
+      from: env.emailUser,
+      to: env.emailUser,
+      subject: "Compromissos de hoje",
+      text: lista
+    });
+
+    console.log("📧 E-mail enviado!");
+  } catch (error) {
+    console.error("Erro no cron diário:", error);
+  }
 });
+
+// ----------------------
+// MONGO + SQLITE + START
+// ----------------------
+async function conectarMongo() {
+  try {
+    await mongoose.connect(env.mongoUri);
+    console.log("🍃 MongoDB conectado!");
+  } catch (error) {
+    console.error("Erro ao conectar no MongoDB:", error);
+    process.exit(1);
+  }
+}
+
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 async function start() {
+  await conectarMongo();
   db = await initDb();
+
   app.listen(PORT, () => {
-    console.log(`Servidor rodando em http://localhost:${PORT}`);
+    console.log(`🚀 Servidor rodando em http://localhost:${PORT}`);
   });
 }
 
-start().catch((error) => {
-  console.error("Falha ao iniciar servidor:", error);
-  process.exit(1);
-});
+start();
+
